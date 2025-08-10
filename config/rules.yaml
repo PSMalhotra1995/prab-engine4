@@ -1,0 +1,110 @@
+# PRAB Rules Configuration
+app:
+  title: "P.R.A.B."
+  tagline: "Predictive Referral Analysis for Brain & Spine"
+  footer: "Designed by Mr Malhotra"
+
+language:
+  # Absolute style constraints
+  forbid:
+    - "If stable →"
+    - "If deteriorates →"
+    - "Monitor clinically"
+    - "Escalate if"
+    - "Re-refer"
+    - "safety-net"
+    - "call SpR"
+    - "discuss with consultant"
+  # Lines that are allowed in plan related to anticoagulation/VTE when relevant
+  anticoagulation_neutral_line: "Consider VTE prophylaxis if clinically appropriate — defer to parent team decision based on overall risk/benefit."
+  anticoagulation_hold_line: "Hold anticoagulation/antiplatelet agents — restart to be decided by parent team on risk/benefit."
+
+pathways:
+  # DGHs with local spine teams
+  dgh_local_spine:
+    - "Lister"
+    - "Norfolk and Norwich"
+    - "Luton and Dunstable"
+  # DGH that routes to another site's local spine
+  dgh_redirects:
+    "Bedford Hospital": "Luton and Dunstable spine team"
+
+mdts:
+  - "Neuro-oncology"
+  - "Spine"
+  - "Skull base"
+  - "Pituitary"
+  - "Neurovascular"
+
+summary_framework:
+  # Order and labels for the structured summary
+  fields:
+    - key: "age_gender"
+      label: ""
+    - key: "presenting"
+      label: "- "
+    - key: "pmh"
+      label: "- PMH- "
+    - key: "mh"
+      label: "- MH- "
+    - key: "sh"
+      label: "- SH- "
+    - key: "exam"
+      label: "- O/e- "
+    - key: "imaging"
+      label: "- Imaging- "
+
+  # Prompts to extract each section (heuristic regex + LLM polish optional)
+  extract_hints:
+    age_gender: ["\b(\d{1,3})\s*[MF]\b", "\b(\d{1,3})\s*(year|yr)\s*old\b"]
+    presenting: ["Presenting complaint", "HPC", "History", "Symptoms"]
+    pmh: ["Past medical history", "PMH"]
+    mh: ["Drug history", "medication", "Antiplatelets", "Anticoagulants"]
+    sh: ["Social", "family history", "functional baseline"]
+    exam: ["Examination", "GCS", "Neuro exam", "Current Examination Findings", "Pupils"]
+    imaging: ["CT head", "MRI", "Imaging report", "Imaging key findings"]
+
+queries:
+  # Missing info prompts (short, pointed, single lines)
+  neuro_exam: "Please update with a focused neurological exam (GCS, pupils if relevant, motor/sensory by myotomes/dermatomes as applicable)."
+  pvbs: "Please provide a post-void bladder scan value."
+  wound_infection: "Any wound concerns, fevers, CRP/WCC?"
+  inflammatory_markers: "Please add CRP and WCC."
+  basic_labs: "Please add Hb, platelets, PT/INR, APTT."
+  link_imaging: "Please upload the formal radiology report (and ensure images are linked)."
+
+logic:
+  # When to ask for which query (basic rules)
+  ask_for:
+    neuro_exam_if_spine_or_focal_deficit: true
+    pvbs_if_ces_suspected: true
+    wound_if_recent_op: true
+    labs_if_possible_surgery_non_extremis: true
+    radiology_report_if_missing: true
+
+  # Triage categories and what they roughly imply (not printed verbatim unless color label is needed)
+  traffic_light:
+    red: "Time-critical, likely surgical/transfer candidate"
+    yellow: "MDT/outpatient pathway"
+    green: "Local management"
+
+plan_blocks:
+  # Canonical lines composed by the engine; only used when applicable
+  local_manage: "Please manage locally as per NICE head injury guidelines"
+  no_nsgy: "No neurosurgical intervention or follow-up required"
+  hold_antithrombotics: "Hold anticoagulation/antiplatelet agents (restart on risk/benefit by parent team)"
+  mri_whole_spine: "MRI whole spine with contrast and upload images and report"
+  refer_mscc: "Please liaise with your local MSCC coordinator"
+  refer_neuro_oncology_mdt: "Refer to neuro-oncology MDT"
+  refer_spine_mdt: "Refer to spine MDT"
+  refer_skull_base_mdt: "Refer to skull base MDT"
+  refer_pituitary_mdt: "Refer to pituitary MDT"
+  refer_neurovascular_mdt: "Refer to neurovascular MDT"
+
+redaction:
+  # Best-effort simple redaction patterns; the app never stores raw text server-side
+  patterns:
+    - "(?i)(\b[A-Z][a-z]+\s[A-Z][a-z]+\b)"   # Firstname Lastname (very rough)
+    - "(?i)(\b[\w.+-]+@[\w-]+\.[\w.-]+\b)" # emails
+    - "(?i)(\b\d{10,}\b)"                     # long numbers
+    - "(?i)(\b0\d{9,10}\b)"                   # UK-like phone
